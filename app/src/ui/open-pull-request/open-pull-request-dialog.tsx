@@ -38,6 +38,8 @@ function getProviderLabel(gitHubRepository: GitHubRepository | null): string {
       return getForgejoName(gitHubRepository.endpoint)
     case 'gitea':
       return 'Gitea'
+    case 'sourcecraft':
+      return 'SourceCraft'
     default:
       assertNever(
         gitHubRepository.type,

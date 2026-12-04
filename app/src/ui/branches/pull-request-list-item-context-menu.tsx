@@ -46,6 +46,8 @@ function getViewPullRequestLabel(gitHubRepository: GitHubRepository): string {
       return `View Pull Request on ${getForgejoName(gitHubRepository.endpoint)}`
     case 'gitea':
       return 'View Pull Request on Gitea'
+    case 'sourcecraft':
+      return 'View Pull Request on SourceCraft'
     default:
       assertNever(
         gitHubRepository.type,

@@ -25,6 +25,9 @@ export function createCommitURL(
       case 'forgejo':
       case 'gitea':
         return `${baseURL}/commit/${SHA}`
+      case 'sourcecraft':
+        // Commit web-URL on SourceCraft not verified at stage 1.
+        return null
       default:
         assertNever(
           gitHubRepository.type,
@@ -46,6 +49,9 @@ export function createCommitURL(
       const sha1Hash = crypto.createHash('sha1').update(filePath).digest('hex')
       return `${baseURL}/commit/${SHA}#diff-${sha1Hash}`
     }
+    case 'sourcecraft':
+      // Commit web-URL on SourceCraft not verified at stage 1.
+      return null
     default:
       assertNever(
         gitHubRepository.type,

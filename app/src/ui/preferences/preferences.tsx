@@ -606,6 +606,11 @@ export class Preferences extends React.Component<
     this.props.dispatcher.showAccountSettingsSignIn('gitea')
   }
 
+  private onSourceCraftSignIn = () => {
+    this.props.onDismissed()
+    this.props.dispatcher.showAccountSettingsSignIn('sourcecraft')
+  }
+
   private onSelfHostedSignIn = (apiType: SelfHostedApiType) => {
     this.props.onDismissed()
     this.props.dispatcher.showAccountSettingsSignIn({ selfHosted: apiType })
@@ -673,6 +678,7 @@ export class Preferences extends React.Component<
             onGitLabSignIn={this.onGitLabSignIn}
             onCodebergSignIn={this.onCodebergSignIn}
             onGiteaSignIn={this.onGiteaSignIn}
+            onSourceCraftSignIn={this.onSourceCraftSignIn}
             onSelfHostedSignIn={this.onSelfHostedSignIn}
             onLogout={this.onLogout}
             onManageRepositories={this.onManageRepositories}

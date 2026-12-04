@@ -28,6 +28,8 @@ import {
   getGiteaOAuthAuthorizationURL,
   GiteaApiPath,
   GiteaRequiredScopes,
+  SourceCraftAPIEndpoint,
+  SourceCraftWebURL,
 } from '../../lib/api'
 
 import { APIError } from '../http'
@@ -120,7 +122,7 @@ export interface ITokenEntryState extends ISignInState {
   readonly webBaseUrl: string
 
   /** The provider the instance is running. */
-  readonly apiType: SelfHostedApiType
+  readonly apiType: TokenEntryApiType
 
   readonly resultCallback: (result: SignInResult) => void
 }
@@ -181,6 +183,12 @@ interface IAuthenticationEvent {
 /** The third-party providers that users can host on their own instance. */
 export type SelfHostedApiType = 'gitlab' | 'forgejo' | 'gitea'
 
+/**
+ * Providers whose sign-in goes through the personal-access-token step:
+ * self-hosted instances plus SourceCraft (PAT-only cloud, no OAuth).
+ */
+export type TokenEntryApiType = SelfHostedApiType | 'sourcecraft'
+
 export const isSelfHostedApiType = (
   apiType: AccountAPIType
 ): apiType is SelfHostedApiType =>
@@ -194,6 +202,7 @@ export type AccountSettingsSignInKind =
   | 'gitlab'
   | 'codeberg'
   | 'gitea'
+  | 'sourcecraft'
   | { readonly selfHosted: SelfHostedApiType }
 
 /** The path each provider serves its REST API at, relative to the web root. */
@@ -201,6 +210,14 @@ const selfHostedApiPaths: Record<SelfHostedApiType, string> = {
   gitlab: GitLabApiPath,
   forgejo: ForgejoApiPath,
   gitea: GiteaApiPath,
+}
+
+/** The name we show users for a token-entry provider. */
+export function friendlyTokenEntryName(apiType: TokenEntryApiType) {
+  if (apiType === 'sourcecraft') {
+    return 'SourceCraft'
+  }
+  return friendlySelfHostedName(apiType)
 }
 
 /** The name we show users for a self-hosted provider. */
@@ -218,16 +235,18 @@ export function friendlySelfHostedName(apiType: SelfHostedApiType) {
 }
 
 /** The scopes a personal access token needs, per provider. */
-export const selfHostedTokenScopes: Record<SelfHostedApiType, string[]> = {
+export const selfHostedTokenScopes: Record<TokenEntryApiType, string[]> = {
   gitlab: GitLabRequiredScopes,
   forgejo: ForgejoRequiredScopes,
   gitea: GiteaRequiredScopes,
+  // SourceCraft scopes are roles; minimum "repository view".
+  sourcecraft: ['repository'],
 }
 
 /** The page where the user creates a personal access token on their instance. */
 export function getSelfHostedTokenSettingsURL(
   webBaseUrl: string,
-  apiType: SelfHostedApiType
+  apiType: TokenEntryApiType
 ) {
   switch (apiType) {
     case 'gitlab':
@@ -236,8 +255,11 @@ export function getSelfHostedTokenSettingsURL(
       return `${webBaseUrl}/user/settings/applications/tokens/new`
     case 'gitea':
       return `${webBaseUrl}/user/settings/applications`
+    case 'sourcecraft':
+      // Fixed documentation page; PATs are created in the SourceCraft UI.
+      return 'https://sourcecraft.dev/portal/docs/ru/sourcecraft/security/pat'
     default:
-      assertNever(apiType, `Unknown self-hosted API type ${apiType}`)
+      assertNever(apiType, `Unknown token-entry API type ${apiType}`)
   }
 }
 
@@ -316,11 +338,11 @@ const isGitHubHostname = (hostname: string) =>
 /** Turn an API failure from the token step into a user-facing message. */
 function toTokenSignInError(
   e: any,
-  apiType: SelfHostedApiType,
+  apiType: TokenEntryApiType,
   endpoint: string,
   webBaseUrl: string
 ): Error {
-  const name = friendlySelfHostedName(apiType)
+  const name = friendlyTokenEntryName(apiType)
 
   if (e instanceof APIError) {
     switch (e.responseStatus) {
@@ -364,6 +386,9 @@ function apiTypeToOAuthProvider(apiType: AccountAPIType): OAuthProvider {
     case 'forgejo':
     case 'gitea':
       return apiType
+    case 'sourcecraft':
+      // Compile-time only; SourceCraft never starts a browser OAuth flow.
+      return 'sourcecraft'
     default:
       return assertNever(apiType, `Unknown API type ${apiType}`)
   }
@@ -472,6 +497,11 @@ export class SignInStore extends TypedBaseStore<SignInState | null> {
     login: string,
     resultCallback?: (result: SignInResult) => void
   ) {
+    // SourceCraft has no browser OAuth; re-authenticate with a PAT.
+    if (deriveApiType(endpoint) === 'sourcecraft') {
+      return this.beginSourceCraftSignIn(resultCallback)
+    }
+
     if (this.state !== null) {
       this.reset()
     }
@@ -631,6 +661,9 @@ export class SignInStore extends TypedBaseStore<SignInState | null> {
         return getCodebergOAuthAuthorizationURL(csrfToken, codeChallenge)
       case 'gitea':
         return getGiteaOAuthAuthorizationURL(csrfToken, codeChallenge)
+      case 'sourcecraft':
+        // SourceCraft has no public OAuth for third-party apps (PAT-only).
+        return fatalError('SourceCraft does not support OAuth sign in')
       default:
         assertNever(oauthProvider, 'Unexpected oauth provider')
     }
@@ -730,6 +763,10 @@ export class SignInStore extends TypedBaseStore<SignInState | null> {
   ): Promise<IOAuthToken> {
     if (oauthProvider === 'github') {
       return exchangeOAuthToken(getHTMLURL(endpoint), code, codeVerifier)
+    }
+    if (oauthProvider === 'sourcecraft') {
+      // SourceCraft is PAT-only; there's no OAuth code to exchange.
+      return fatalError('SourceCraft does not support OAuth sign in')
     }
     return exchangeThirdPartyOAuthToken(oauthProvider, code, codeVerifier)
   }
@@ -831,6 +868,29 @@ export class SignInStore extends TypedBaseStore<SignInState | null> {
       kind: SignInStep.Authentication,
       endpoint: GiteaCloudAPIEndpoint,
       apiType: 'gitea',
+      error: null,
+      loading: false,
+      resultCallback: resultCallback ?? noop,
+    })
+  }
+
+  /**
+   * Initiate a SourceCraft sign in. SourceCraft has no public OAuth for
+   * third-party apps, so this goes straight to personal-access-token entry
+   * against the cloud endpoint. No EndpointEntry step.
+   */
+  public beginSourceCraftSignIn(
+    resultCallback?: (result: SignInResult) => void
+  ) {
+    if (this.state !== null) {
+      this.reset()
+    }
+
+    this.setState({
+      kind: SignInStep.TokenEntry,
+      endpoint: SourceCraftAPIEndpoint,
+      webBaseUrl: SourceCraftWebURL,
+      apiType: 'sourcecraft',
       error: null,
       loading: false,
       resultCallback: resultCallback ?? noop,

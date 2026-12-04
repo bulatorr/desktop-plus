@@ -3,6 +3,8 @@ import {
   CodebergCloudDomain,
   GiteaCloudDomain,
   GitLabCloudDomain,
+  SourceCraftGitDomain,
+  SourceCraftSSHDomain,
 } from '../lib/api'
 import { findRegisteredEndpointForHost } from '../lib/endpoint-api-type-registry'
 import { createEqualityHash } from './equality-hash'
@@ -10,7 +12,13 @@ import { Owner } from './owner'
 
 export type GitHubRepositoryPermission = 'read' | 'write' | 'admin' | null
 
-export type RepoType = 'github' | 'bitbucket' | 'gitlab' | 'forgejo' | 'gitea'
+export type RepoType =
+  | 'github'
+  | 'bitbucket'
+  | 'gitlab'
+  | 'forgejo'
+  | 'gitea'
+  | 'sourcecraft'
 
 /** A GitHub repository. */
 export class GitHubRepository {
@@ -107,6 +115,8 @@ export function deduceRepositoryType(url: string): RepoType {
       return 'forgejo'
     } else if (host === GiteaCloudDomain) {
       return 'gitea'
+    } else if (host === SourceCraftGitDomain || host === SourceCraftSSHDomain) {
+      return 'sourcecraft'
     }
     const registered = findRegisteredEndpointForHost(host)
     if (registered !== undefined) {

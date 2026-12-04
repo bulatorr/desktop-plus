@@ -130,6 +130,12 @@ interface ICloneRepositoryState {
   readonly giteaTabState: IGitHubTabState
 
   /**
+   * The persisted state of the CloneGitHubRepository component for
+   * the SourceCraft account.
+   */
+  readonly sourcecraftTabState: IGitHubTabState
+
+  /**
    * The persisted state of the CloneGenericRepository component.
    */
   readonly urlTabState: IUrlTabState
@@ -284,6 +290,10 @@ export class CloneRepository extends React.Component<
       gitlabTabState: { kind: 'gitlab', ...initialProviderTabState },
       forgejoTabState: { kind: 'forgejo', ...initialProviderTabState },
       giteaTabState: { kind: 'gitea', ...initialProviderTabState },
+      sourcecraftTabState: {
+        kind: 'sourcecraft',
+        ...initialProviderTabState,
+      },
       urlTabState: {
         kind: 'urlTabState',
         ...initialBaseTabState,
@@ -309,6 +319,8 @@ export class CloneRepository extends React.Component<
         return 'forgejo'
       case CloneRepositoryTab.Gitea:
         return 'gitea'
+      case CloneRepositoryTab.SourceCraft:
+        return 'sourcecraft'
       case CloneRepositoryTab.Generic:
         return 'generic'
       default:
@@ -380,6 +392,10 @@ export class CloneRepository extends React.Component<
         Tab.Forgejo
       ),
       giteaTabState: await withDefaultPath(state.giteaTabState, Tab.Gitea),
+      sourcecraftTabState: await withDefaultPath(
+        state.sourcecraftTabState,
+        Tab.SourceCraft
+      ),
       urlTabState: await withDefaultPath(state.urlTabState, Tab.Generic),
     })
 
@@ -471,6 +487,8 @@ export class CloneRepository extends React.Component<
         )
       case CloneRepositoryTab.Gitea:
         return 'Gitea'
+      case CloneRepositoryTab.SourceCraft:
+        return 'SourceCraft'
       case CloneRepositoryTab.Generic:
         return 'URL'
       default:
@@ -553,7 +571,8 @@ export class CloneRepository extends React.Component<
       case CloneRepositoryTab.Bitbucket:
       case CloneRepositoryTab.GitLab:
       case CloneRepositoryTab.Forgejo:
-      case CloneRepositoryTab.Gitea: {
+      case CloneRepositoryTab.Gitea:
+      case CloneRepositoryTab.SourceCraft: {
         const tabState = this.getGitHubTabState(tab)
         const selectedAccount = this.getAccountForTab(tab)
 
@@ -719,6 +738,8 @@ export class CloneRepository extends React.Component<
       return this.state.forgejoTabState
     } else if (tab === CloneRepositoryTab.Gitea) {
       return this.state.giteaTabState
+    } else if (tab === CloneRepositoryTab.SourceCraft) {
+      return this.state.sourcecraftTabState
     } else {
       return assertNever(tab, `Unknown tab: ${tab}`)
     }
@@ -793,6 +814,13 @@ export class CloneRepository extends React.Component<
         }),
         callback
       )
+    } else if (tab === CloneRepositoryTab.SourceCraft) {
+      this.setState(
+        prevState => ({
+          sourcecraftTabState: { ...prevState.sourcecraftTabState, ...state },
+        }),
+        callback
+      )
     } else if (tab === CloneRepositoryTab.Generic) {
       this.setState(
         prevState => ({
@@ -828,6 +856,10 @@ export class CloneRepository extends React.Component<
     } else if (tab === CloneRepositoryTab.Gitea) {
       this.setState(prevState => ({
         giteaTabState: merge(prevState.giteaTabState, tabState),
+      }))
+    } else if (tab === CloneRepositoryTab.SourceCraft) {
+      this.setState(prevState => ({
+        sourcecraftTabState: merge(prevState.sourcecraftTabState, tabState),
       }))
     } else {
       return assertNever(tab, `Unknown tab: ${tab}`)
@@ -894,6 +926,8 @@ export class CloneRepository extends React.Component<
       return () => dispatcher.showCodebergSignInDialog()
     } else if (tab === CloneRepositoryTab.Gitea) {
       return () => dispatcher.showGiteaSignInDialog()
+    } else if (tab === CloneRepositoryTab.SourceCraft) {
+      return () => dispatcher.showSourceCraftSignInDialog()
     } else {
       return assertNever(tab, `Unknown sign in tab: ${tab}`)
     }

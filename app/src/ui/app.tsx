@@ -882,6 +882,11 @@ export class App extends React.Component<IAppProps, IAppState> {
         tree: `${htmlURL}/src/branch/${urlEncodedBranchName}`,
         compare: `${htmlURL}/compare/${baseBranch}...${urlEncodedBranchName}`,
       },
+      // SourceCraft branch web-URL format not verified; link to the repo.
+      sourcecraft: {
+        tree: `${htmlURL}`,
+        compare: `${htmlURL}`,
+      },
     }
 
     this.props.dispatcher.openInBrowser(URLS[repoType][view])

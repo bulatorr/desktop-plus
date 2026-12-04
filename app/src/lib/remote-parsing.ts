@@ -81,6 +81,15 @@ const remoteRegexes: ReadonlyArray<{ protocol: GitProtocol; regex: RegExp }> = [
       `^ssh://git@${hostnamePattern}/${ownerAndNamePattern}${gitSuffixPattern}$`
     ),
   },
+  {
+    // ssh://host/owner/name without a `git@` user (e.g. SourceCraft), with
+    // optional user and port. The port is matched but not captured: it's the
+    // SSH port, which says nothing about the port the web UI/API is served on.
+    protocol: 'ssh',
+    regex: new RegExp(
+      `^ssh://(?:[^@/]+@)?${hostnamePattern}(?::\\d+)?/${ownerAndNamePattern}${gitSuffixPattern}$`
+    ),
+  },
 ]
 
 function tryParseUrl(url: string): URL | null {

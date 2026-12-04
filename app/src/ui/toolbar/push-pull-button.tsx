@@ -658,6 +658,8 @@ export class PushPullButton extends React.Component<
         return `to ${getForgejoName(gitHubRepository.endpoint)}`
       case 'gitea':
         return 'to Gitea'
+      case 'sourcecraft':
+        return 'to SourceCraft'
       default:
         assertNever(
           gitHubRepository.type,

@@ -168,6 +168,8 @@ const friendlyApiTypeName = (apiType: AccountAPIType) => {
       return 'Forgejo'
     case 'gitea':
       return 'Gitea'
+    case 'sourcecraft':
+      return 'SourceCraft'
   }
 }
 

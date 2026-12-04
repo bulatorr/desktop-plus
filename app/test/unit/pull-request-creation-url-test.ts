@@ -18,6 +18,7 @@ import {
   GiteaCloudURL,
   GitHubDotComURL,
   GitLabCloudURL,
+  SourceCraftWebURL,
 } from '../../src/lib/api'
 
 // _getPullRequestCreationURL derives the URL exclusively from its arguments,
@@ -31,6 +32,7 @@ const hosts: Record<RepoType, string> = {
   gitlab: GitLabCloudURL,
   forgejo: CodebergCloudURL,
   gitea: GiteaCloudURL,
+  sourcecraft: SourceCraftWebURL,
 }
 
 let nextId = 1

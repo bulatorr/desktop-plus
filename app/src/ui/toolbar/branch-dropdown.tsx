@@ -389,6 +389,8 @@ export class BranchDropdown extends React.Component<IBranchDropdownProps> {
       gitlab: `${gitHubRepository.htmlURL}/-/tree/${encodedBranchName}`,
       forgejo: `${gitHubRepository.htmlURL}/src/branch/${encodedBranchName}`,
       gitea: `${gitHubRepository.htmlURL}/src/branch/${encodedBranchName}`,
+      // SourceCraft branch web-URL format not verified; link to the repo.
+      sourcecraft: `${gitHubRepository.htmlURL}`,
     }
     this.props.dispatcher.openInBrowser(VIEW_BRANCH_URL[gitHubRepository.type])
   }

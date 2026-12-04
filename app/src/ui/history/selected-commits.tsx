@@ -621,6 +621,8 @@ function getViewOnGitHubLabel(gitHubRepository: GitHubRepository) {
       return `View on ${getForgejoName(gitHubRepository.endpoint)}`
     case 'gitea':
       return 'View on Gitea'
+    case 'sourcecraft':
+      return 'View on SourceCraft'
     default:
       assertNever(
         gitHubRepository.type,

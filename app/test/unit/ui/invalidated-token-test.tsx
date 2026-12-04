@@ -12,6 +12,7 @@ const unexpectedProviderSignIns = {
   showGitLabSignInDialog: () => assert.fail('Unexpected sign-in'),
   showCodebergSignInDialog: () => assert.fail('Unexpected sign-in'),
   showGiteaSignInDialog: () => assert.fail('Unexpected sign-in'),
+  showSourceCraftSignInDialog: () => assert.fail('Unexpected sign-in'),
   showSelfHostedSignInDialog: () => assert.fail('Unexpected sign-in'),
 }
 
@@ -130,6 +131,9 @@ describe('Session recovery dialog', () => {
         onGitLabSignIn={() => assert.fail('Unexpected GitLab sign-in')}
         onCodebergSignIn={() => assert.fail('Unexpected Codeberg sign-in')}
         onGiteaSignIn={() => assert.fail('Unexpected Gitea sign-in')}
+        onSourceCraftSignIn={() =>
+          assert.fail('Unexpected SourceCraft sign-in')
+        }
         onSelfHostedSignIn={() => assert.fail('Unexpected self-hosted sign-in')}
         onLogout={() => assert.fail('Account should already be signed out')}
         onManageRepositories={() => assert.fail('Unexpected manage')}

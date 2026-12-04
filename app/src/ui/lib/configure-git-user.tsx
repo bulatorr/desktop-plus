@@ -245,6 +245,8 @@ export class ConfigureGitUser extends React.Component<
         return getForgejoName(account.endpoint)
       case 'gitea':
         return 'Gitea'
+      case 'sourcecraft':
+        return 'SourceCraft'
       default:
         assertNever(account.apiType, 'Unknown account type')
     }

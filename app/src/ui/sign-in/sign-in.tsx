@@ -9,6 +9,7 @@ import {
 } from '../../lib/stores'
 import {
   friendlySelfHostedName,
+  friendlyTokenEntryName,
   getSelfHostedTokenSettingsURL,
   isSelfHostedApiType,
   SelfHostedApiType,
@@ -219,7 +220,7 @@ export class SignIn extends React.Component<ISignInProps, ISignInState> {
             <LinkButton
               uri={getSelfHostedTokenSettingsURL(webBaseUrl, apiType)}
             >
-              {friendlySelfHostedName(apiType)} settings
+              {friendlyTokenEntryName(apiType)} settings
             </LinkButton>
             .
           </div>

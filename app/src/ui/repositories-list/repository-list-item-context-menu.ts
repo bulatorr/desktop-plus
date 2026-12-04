@@ -237,6 +237,8 @@ function getViewOnBrowserLabel(gitHubRepository: GitHubRepository | null) {
       return `View on ${getForgejoName(gitHubRepository.endpoint)}`
     case 'gitea':
       return 'View on Gitea'
+    case 'sourcecraft':
+      return 'View on SourceCraft'
     default:
       return 'View in your browser'
   }

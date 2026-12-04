@@ -4,6 +4,7 @@ export enum CloneRepositoryTab {
   GitLab,
   Forgejo,
   Gitea,
+  SourceCraft,
   Generic,
 }
 

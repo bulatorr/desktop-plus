@@ -210,6 +210,7 @@ import {
   GitLabCloudAPIEndpoint,
   CodebergCloudAPIEndpoint,
   GiteaCloudAPIEndpoint,
+  SourceCraftAPIEndpoint,
   IAPIOrganization,
   getEndpointForRepository,
   IAPIFullRepository,
@@ -11225,6 +11226,13 @@ export class AppStore extends TypedBaseStore<IAppState> {
     return this.signInStore.beginGiteaSignIn(resultCallback)
   }
 
+  /** This shouldn't be called directly. See 'Dispatcher'. */
+  public _beginSourceCraftSignIn(
+    resultCallback?: (result: SignInResult) => void
+  ) {
+    return this.signInStore.beginSourceCraftSignIn(resultCallback)
+  }
+
   public _beginSelfHostedSignIn(
     apiType: SelfHostedApiType,
     resultCallback?: (result: SignInResult) => void
@@ -11457,6 +11465,8 @@ export class AppStore extends TypedBaseStore<IAppState> {
       this._beginCodebergSignIn(onResult)
     } else if (kind === 'gitea') {
       this._beginGiteaSignIn(onResult)
+    } else if (kind === 'sourcecraft') {
+      this._beginSourceCraftSignIn(onResult)
     } else if (typeof kind === 'object') {
       this._beginSelfHostedSignIn(kind.selfHosted, onResult)
     } else {
@@ -11590,6 +11600,8 @@ export class AppStore extends TypedBaseStore<IAppState> {
       return this._beginCodebergSignIn(onResult)
     } else if (endpoint === GiteaCloudAPIEndpoint) {
       return this._beginGiteaSignIn(onResult)
+    } else if (endpoint === SourceCraftAPIEndpoint) {
+      return this._beginSourceCraftSignIn(onResult)
     }
 
     // A registered host is a self-hosted instance, so sign in to that
@@ -12352,6 +12364,8 @@ export class AppStore extends TypedBaseStore<IAppState> {
       gitlab: `${baseRepoUrl}/merge_requests/${pr.pullRequestNumber}`,
       forgejo: `${baseRepoUrl}/pulls/${pr.pullRequestNumber}`,
       gitea: `${baseRepoUrl}/pulls/${pr.pullRequestNumber}`,
+      // SourceCraft PRs aren't supported at stage 1; link to the repo.
+      sourcecraft: baseRepoUrl,
     }
 
     const type = pr.base.gitHubRepository.type
@@ -12446,14 +12460,16 @@ export class AppStore extends TypedBaseStore<IAppState> {
       compareBranch,
       baseBranch
     )
-    await this._openInBrowser(url)
+    if (url !== null) {
+      await this._openInBrowser(url)
+    }
   }
 
   public _getPullRequestCreationURL(
     repository: RepositoryWithGitHubRepository,
     compareBranch: Branch,
     baseBranch?: Branch
-  ): string {
+  ): string | null {
     const { gitHubRepository } = repository
     const isFork = isForkedRepositoryContributingToParent(repository)
 
@@ -12494,6 +12510,9 @@ export class AppStore extends TypedBaseStore<IAppState> {
           encodedCompareBranch,
           encodedBaseBranch
         )
+      case 'sourcecraft':
+        // PR creation URL on SourceCraft not verified at stage 1.
+        return null
       default:
         return assertNever(
           gitHubRepository.type,

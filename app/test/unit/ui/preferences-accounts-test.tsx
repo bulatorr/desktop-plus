@@ -31,6 +31,7 @@ const addAccountMenu = [
   'gitlab',
   'codeberg',
   'gitea',
+  'sourcecraft',
   'separator',
   'self-hosted gitlab',
   'self-hosted forgejo',
@@ -66,6 +67,7 @@ function renderAccounts(
       onGitLabSignIn={() => {}}
       onCodebergSignIn={() => {}}
       onGiteaSignIn={() => {}}
+      onSourceCraftSignIn={() => {}}
       onSelfHostedSignIn={() => {}}
       onLogout={() => {}}
       onManageRepositories={() => {}}
@@ -178,6 +180,7 @@ describe('Accounts preferences with other providers', () => {
       onGitLabSignIn: () => signIns.push('gitlab'),
       onCodebergSignIn: () => signIns.push('codeberg'),
       onGiteaSignIn: () => signIns.push('gitea'),
+      onSourceCraftSignIn: () => signIns.push('sourcecraft'),
       onSelfHostedSignIn: apiType => signIns.push(`self-hosted ${apiType}`),
     })
 
@@ -188,6 +191,7 @@ describe('Accounts preferences with other providers', () => {
       'gitlab',
       'codeberg',
       'gitea',
+      'sourcecraft',
       'self-hosted gitlab',
       'self-hosted forgejo',
       'self-hosted gitea',

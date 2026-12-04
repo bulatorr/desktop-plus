@@ -25,6 +25,7 @@ interface IAccountsProps {
   readonly onGitLabSignIn: () => void
   readonly onCodebergSignIn: () => void
   readonly onGiteaSignIn: () => void
+  readonly onSourceCraftSignIn: () => void
   readonly onSelfHostedSignIn: (apiType: SelfHostedApiType) => void
   readonly onLogout: (account: Account) => void
   readonly onManageRepositories: (account: Account) => void
@@ -49,6 +50,7 @@ const providerOrder: ReadonlyArray<Account['apiType']> = [
   'gitlab',
   'forgejo',
   'gitea',
+  'sourcecraft',
 ]
 
 const compareProviders = (x: Account, y: Account) =>
@@ -211,6 +213,7 @@ export class Accounts extends React.Component<IAccountsProps, {}> {
       { label: 'GitLab', action: () => this.props.onGitLabSignIn() },
       { label: 'Codeberg', action: () => this.props.onCodebergSignIn() },
       { label: 'Gitea', action: () => this.props.onGiteaSignIn() },
+      { label: 'SourceCraft', action: () => this.props.onSourceCraftSignIn() },
       { type: 'separator' },
       {
         label: __DARWIN__ ? 'Self-Hosted GitLab' : 'Self-hosted GitLab',

@@ -1022,6 +1022,8 @@ export class CommitList extends React.Component<
         return `View on ${getForgejoName(gitHubRepository.endpoint)}`
       case 'gitea':
         return 'View on Gitea'
+      case 'sourcecraft':
+        return 'View on SourceCraft'
       default:
         assertNever(
           gitHubRepository.type,

@@ -108,6 +108,8 @@ export class GitEmailNotFoundWarning extends React.Component<IGitEmailNotFoundWa
         return getForgejoName(account.endpoint)
       case 'gitea':
         return 'Gitea'
+      case 'sourcecraft':
+        return 'SourceCraft'
       default:
         assertNever(account.apiType, 'Unknown account apiType')
     }

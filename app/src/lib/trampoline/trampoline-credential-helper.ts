@@ -32,7 +32,14 @@ import {
 } from '../generic-git-auth'
 import { urlWithoutCredentials } from './url-without-credentials'
 import { trampolineUIHelper as ui } from './trampoline-ui-helper'
-import { getAPIEndpoint, getHTMLURL, isGitHubHost } from '../api'
+import {
+  getAPIEndpoint,
+  getHTMLURL,
+  isGitHubHost,
+  SourceCraftAPIEndpoint,
+  SourceCraftGitDomain,
+  SourceCraftSSHDomain,
+} from '../api'
 import { isDotCom, isGHE, isGist } from '../endpoint-capabilities'
 import { AccountRequiresSignInError } from '../credential-sessions'
 import {
@@ -141,6 +148,14 @@ async function usesGenericCredentials(repository: Repository, store: Store) {
 /** Implementation of the 'get' git credential helper command */
 /** Whether the URL has the same origin as the endpoint's web URL. */
 function isSameOrigin(url: URL, endpoint: string) {
+  if (endpoint === SourceCraftAPIEndpoint) {
+    // SourceCraft serves Git on its own domain(s), distinct from the API/web
+    // origin, and over both HTTPS and SSH.
+    return (
+      url.hostname === SourceCraftGitDomain ||
+      url.hostname === SourceCraftSSHDomain
+    )
+  }
   return new URL(getHTMLURL(endpoint)).origin === url.origin
 }
 

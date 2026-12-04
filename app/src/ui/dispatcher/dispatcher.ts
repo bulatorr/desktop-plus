@@ -2341,6 +2341,14 @@ export class Dispatcher {
     this.appStore._showPopup({ type: PopupType.SignIn })
   }
 
+  /** Launch a sign in dialog for authenticating a user with SourceCraft */
+  public async showSourceCraftSignInDialog(
+    resultCallback?: (result: SignInResult) => void
+  ): Promise<void> {
+    this.appStore._beginSourceCraftSignIn(resultCallback)
+    this.appStore._showPopup({ type: PopupType.SignIn })
+  }
+
   /**
    * Show the sign in dialog for a self-hosted instance of a third-party
    * provider, optionally skipping the address entry step when the instance is
@@ -3655,6 +3663,9 @@ export class Dispatcher {
       case 'gitlab':
       case 'forgejo':
       case 'gitea':
+        return 'issues/new'
+      case 'sourcecraft':
+        // URL for issue creation on SourceCraft not verified at stage 1.
         return 'issues/new'
       default:
         assertNever(repoType, `Unknown repository type: ${repoType}`)

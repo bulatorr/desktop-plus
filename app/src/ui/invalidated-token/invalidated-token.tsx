@@ -20,6 +20,7 @@ interface IInvalidatedTokenProps {
     | 'showGitLabSignInDialog'
     | 'showCodebergSignInDialog'
     | 'showGiteaSignInDialog'
+    | 'showSourceCraftSignInDialog'
     | 'showSelfHostedSignInDialog'
   >
   readonly account: Account
@@ -100,6 +101,9 @@ export class InvalidatedToken extends React.Component<IInvalidatedTokenProps> {
             getHTMLURL(account.endpoint)
           )
         }
+        break
+      case 'sourcecraft':
+        dispatcher.showSourceCraftSignInDialog()
         break
       default:
         console.error('Unknown sign-in dialog for account:', account)

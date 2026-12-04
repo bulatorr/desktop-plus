@@ -21,6 +21,7 @@ export type AccountAPIType =
   | 'gitlab'
   | 'forgejo'
   | 'gitea'
+  | 'sourcecraft'
 
 export enum UnknownLogin {
   InitialAuthFetch,

@@ -750,6 +750,8 @@ function onGithubLabel(
       return `on ${getForgejoName(endpoint)}`
     case 'gitea':
       return 'on Gitea'
+    case 'sourcecraft':
+      return 'on SourceCraft'
     case null:
       return 'in your browser'
     default:

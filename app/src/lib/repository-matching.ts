@@ -9,6 +9,9 @@ import {
   getAPIEndpoint,
   getHTMLURL,
   IAPIFullRepository,
+  SourceCraftAPIEndpoint,
+  SourceCraftGitDomain,
+  SourceCraftSSHDomain,
 } from './api'
 import {
   asHost,
@@ -201,6 +204,13 @@ export function remoteMatchesEndpoint(
   const remoteHost = getRemoteWebHost(remote)
   if (remoteHost === null) {
     return false
+  }
+
+  if (endpoint === SourceCraftAPIEndpoint) {
+    // SourceCraft serves Git on a separate domain from the web UI/API, and
+    // over both HTTPS and SSH.
+    const sourcecraftHosts = [SourceCraftGitDomain, SourceCraftSSHDomain]
+    return sourcecraftHosts.includes(remoteHost)
   }
 
   const html = new URL.URL(getHTMLURL(endpoint))

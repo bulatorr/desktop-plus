@@ -42,6 +42,8 @@ export function accountToGitCredential(account: Account): IGitAccount {
       }
     case 'forgejo':
     case 'gitea':
+    // SourceCraft accepts any username; `account.login` with PAT.
+    case 'sourcecraft':
       return {
         login: account.login,
         endpoint: account.endpoint,

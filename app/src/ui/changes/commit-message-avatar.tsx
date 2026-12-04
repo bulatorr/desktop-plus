@@ -597,6 +597,8 @@ export class CommitMessageAvatar extends React.Component<
         return `${getForgejoName(account.endpoint)} account`
       case 'gitea':
         return 'Gitea account'
+      case 'sourcecraft':
+        return 'SourceCraft account'
       default:
         assertNever(account.apiType, 'Unknown account type')
     }

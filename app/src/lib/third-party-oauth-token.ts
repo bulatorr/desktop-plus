@@ -91,6 +91,8 @@ export function isThirdPartyOAuthAccount(
   return (
     apiType !== 'dotcom' &&
     apiType !== 'enterprise' &&
+    // SourceCraft is PAT-only; no OAuth provider.
+    apiType !== 'sourcecraft' &&
     getProvider(apiType).cloudEndpoint === endpoint
   )
 }
@@ -104,6 +106,10 @@ export function renewAccountToken(
   const { apiType } = account
   if (apiType === 'dotcom' || apiType === 'enterprise') {
     return refreshOAuthToken(htmlEndpoint, refreshToken)
+  }
+  // SourceCraft personal access tokens are not refreshable.
+  if (apiType === 'sourcecraft') {
+    return Promise.reject(new OAuthRefreshRejectedError())
   }
   return refreshThirdPartyOAuthToken(apiType, account.endpoint, refreshToken)
 }
@@ -293,6 +299,8 @@ export async function revokeAccountToken(
     case 'bitbucket':
     case 'forgejo':
     case 'gitea':
+    // SourceCraft PATs are revoked on the SourceCraft side; nothing to revoke here.
+    case 'sourcecraft':
       return true
     default:
       return assertNever(account.apiType, 'Unknown API type')

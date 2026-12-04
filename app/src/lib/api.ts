@@ -3269,6 +3269,11 @@ export function getEndpointForRepository(url: string): string | null {
     return CodebergCloudAPIEndpoint
   } else if (parsed.hostname === GiteaCloudDomain) {
     return GiteaCloudAPIEndpoint
+  } else if (
+    parsed.hostname === SourceCraftGitDomain ||
+    parsed.hostname === SourceCraftSSHDomain
+  ) {
+    return SourceCraftAPIEndpoint
   } else {
     const host = asHost(parsed)
     const registered = findRegisteredEndpointForHost(host)
@@ -3309,6 +3314,10 @@ export function getHTMLURL(endpoint: string): string {
     return CodebergCloudURL
   } else if (endpoint === GiteaCloudAPIEndpoint) {
     return GiteaCloudURL
+  } else if (endpoint === SourceCraftAPIEndpoint) {
+    // The git domain, not the web UI domain: remote matching and
+    // trampoline credentials compare against the host git actually uses.
+    return `https://${SourceCraftGitDomain}`
   } else {
     const registered = getRegisteredEndpoint(endpoint)
     if (registered !== undefined) {
@@ -3349,7 +3358,9 @@ export function getEnterpriseAPIURL(endpoint: string): string {
  * host, if any.
  */
 const getThirdPartyCloudAPIEndpointForHost = (host: string | undefined) => {
-  switch (host) {
+  // `host` may carry a port (e.g. an SSH port); compare on hostname only.
+  const hostname = host === undefined ? undefined : host.split(':')[0]
+  switch (hostname) {
     case BitbucketCloudDomain:
     case BitbucketCloudAPIDomain:
       return BitbucketCloudAPIEndpoint
@@ -3359,6 +3370,11 @@ const getThirdPartyCloudAPIEndpointForHost = (host: string | undefined) => {
       return CodebergCloudAPIEndpoint
     case GiteaCloudDomain:
       return GiteaCloudAPIEndpoint
+    case SourceCraftGitDomain:
+    case SourceCraftSSHDomain:
+    case 'api.sourcecraft.tech':
+    case 'sourcecraft.dev':
+      return SourceCraftAPIEndpoint
     default:
       return undefined
   }
@@ -3427,6 +3443,15 @@ export const GiteaCloudDomain = 'gitea.com'
 export const GiteaCloudURL = `https://${GiteaCloudDomain}`
 export const GiteaApiPath = '/api/v1'
 export const GiteaCloudAPIEndpoint = GiteaCloudURL + GiteaApiPath
+
+/** SourceCraft (Яндекс) REST API endpoint. */
+export const SourceCraftAPIEndpoint = 'https://api.sourcecraft.tech'
+/** SourceCraft web interface URL. */
+export const SourceCraftWebURL = 'https://sourcecraft.dev'
+/** Domain serving Git over HTTPS. */
+export const SourceCraftGitDomain = 'git.sourcecraft.dev'
+/** Domain serving Git over SSH. */
+export const SourceCraftSSHDomain = 'ssh.sourcecraft.dev'
 export const GiteaRequiredScopes = [
   'read:user',
   'write:repository',
@@ -3447,6 +3472,8 @@ export function deriveApiType<T>(
     return 'forgejo'
   } else if (endpoint === GiteaCloudAPIEndpoint) {
     return 'gitea'
+  } else if (endpoint === SourceCraftAPIEndpoint) {
+    return 'sourcecraft'
   } else {
     return getRegisteredApiType(endpoint) ?? defaultValue ?? 'enterprise'
   }
@@ -4725,6 +4752,325 @@ export class GiteaAPI extends ForgejoAPI {
   }
 }
 
+/** Minimal subset of SourceCraft's `Repository` schema we rely on. */
+export interface ISourceCraftAPIRepository {
+  readonly id: string
+  readonly slug: string
+  /** DEPRECATED upstream; prefer `slug`. */
+  readonly name?: string
+  readonly default_branch?: string
+  readonly organization?: ISourceCraftAPIOrganizationEmbedded
+  readonly template_type?: string
+  readonly is_empty?: boolean
+  readonly description?: string
+  readonly visibility?: 'public' | 'internal' | 'private'
+  readonly logo?: ISourceCraftAPIImage
+  readonly clone_url?: ISourceCraftAPICloneURL
+  /** Page of the repo in the web UI; use as-is, never rebuild. */
+  readonly web_url?: string
+  readonly links?: ReadonlyArray<ISourceCraftAPILink>
+  readonly last_updated?: string
+  readonly language?: string
+  /** Fork parent (RepositoryEmbedded); present only for forks. */
+  readonly parent?: ISourceCraftAPIRepository | null
+}
+
+/** SourceCraft `OrganizationEmbedded`: only `id` and `slug`. */
+export interface ISourceCraftAPIOrganizationEmbedded {
+  readonly id?: string
+  readonly slug?: string
+}
+
+/** SourceCraft `CloneURL`. */
+export interface ISourceCraftAPICloneURL {
+  readonly https?: string
+  readonly ssh?: string
+}
+
+/** SourceCraft `Image`. */
+export interface ISourceCraftAPIImage {
+  readonly url?: string
+}
+
+/** SourceCraft `Link`. */
+export interface ISourceCraftAPILink {
+  readonly link?: string
+  readonly type?: string
+}
+
+/** SourceCraft `UserProfile` (GET /user). */
+export interface ISourceCraftAPIUserProfile {
+  readonly id: string
+  readonly username: string
+  readonly display_name?: string
+  readonly bio?: string
+  readonly location?: unknown
+  readonly timezone?: unknown
+  readonly workplace?: unknown
+  readonly links?: ReadonlyArray<ISourceCraftAPILink>
+  readonly status?: unknown
+  readonly avatar?: ISourceCraftAPIImage
+  readonly background_image?: ISourceCraftAPIImage
+  readonly visibility?: string
+}
+
+/** SourceCraft `ListMyRepositoriesResponse`. */
+export interface ISourceCraftListMyRepositoriesResponse {
+  readonly repositories?: ReadonlyArray<ISourceCraftAPIRepository>
+  readonly next_page_token?: string
+}
+
+/** Map a SourceCraft repository to Desktop Plus's `IAPIRepository`. */
+export function toIAPIRepositoryFromSourceCraft(
+  repo: ISourceCraftAPIRepository
+): IAPIRepository {
+  const orgSlug = repo.organization?.slug ?? ''
+  return {
+    clone_url: repo.clone_url?.https ?? '',
+    ssh_url: repo.clone_url?.ssh ?? '',
+    html_url: repo.web_url ?? '',
+    name: repo.slug, // slug, not the deprecated `name`
+    owner: {
+      id: deriveNumericAccountId(orgSlug),
+      login: orgSlug,
+      avatar_url: '', // OrganizationEmbedded carries no logo
+      html_url: '', // OrganizationEmbedded carries no web URL
+      type: 'User',
+    },
+    private: repo.visibility === 'public' ? false : true,
+    fork: repo.parent != null,
+    default_branch: repo.default_branch ?? '',
+    pushed_at: repo.last_updated ?? '',
+    has_issues: true, // not in the SourceCraft schema; synthesize
+    archived: false, // not in the SourceCraft schema; synthesize
+  }
+}
+
+/** Map a SourceCraft repository to Desktop Plus's `IAPIFullRepository`. */
+export function toIAPIFullRepositoryFromSourceCraft(
+  repo: ISourceCraftAPIRepository
+): IAPIFullRepository {
+  return {
+    ...toIAPIRepositoryFromSourceCraft(repo),
+    parent: undefined, // fork parent not mapped at stage 1
+    // SourceCraft does not report permissions; assume-can-write.
+    permissions: { admin: true, push: true, pull: true },
+  }
+}
+
+/**
+ * SourceCraft (Яндекс) API.
+ *
+ * Personal-access-token auth only; no public OAuth for third-party apps.
+ * PR / issues / checks / push-protection are stage-1 stubs.
+ */
+export class SourceCraftAPI extends API {
+  public constructor(
+    endpoint: string,
+    token: string,
+    login: string | UnknownLogin,
+    manageAccountToken = true
+  ) {
+    super(endpoint, token, login, undefined, manageAccountToken)
+  }
+
+  /** GET /user */
+  public override async fetchAccount() {
+    const response = await this.request(this.endpoint, 'GET', 'user')
+    const u = await parsedResponse<ISourceCraftAPIUserProfile>(response)
+    return {
+      id: deriveNumericAccountId(u.id), // hash the id string, not username
+      login: u.username,
+      avatar_url: u.avatar?.url ?? '',
+      html_url: '', // UserProfile has no web_url
+      name: u.display_name || null,
+      email: null,
+      type: 'User' as const, // no `type`; no `plan`
+    }
+  }
+
+  /** No emails endpoint on SourceCraft. */
+  public override async fetchEmails(): Promise<ReadonlyArray<IAPIEmail>> {
+    return []
+  }
+
+  /** GET /repos/{org_slug}/{repo_slug} */
+  public override async fetchRepository(
+    owner: string,
+    name: string
+  ): Promise<IAPIFullRepository | null> {
+    try {
+      const response = await this.request(
+        this.endpoint,
+        'GET',
+        `repos/${owner}/${name}`
+      )
+      if (response.status === HttpStatusCode.NotFound) {
+        return null
+      }
+      return toIAPIFullRepositoryFromSourceCraft(
+        await parsedResponse<ISourceCraftAPIRepository>(response)
+      )
+    } catch (e) {
+      log.warn(`fetchRepository: an error occurred for '${owner}/${name}'`, e)
+      return null
+    }
+  }
+
+  public override async fetchRepositoryIfAccessible(
+    owner: string,
+    name: string
+  ): Promise<IAPIFullRepository | null> {
+    const response = await this.request(
+      this.endpoint,
+      'GET',
+      `repos/${owner}/${name}`
+    )
+    if (response.status === HttpStatusCode.NotFound) {
+      return null
+    }
+    return toIAPIFullRepositoryFromSourceCraft(
+      await parsedResponse<ISourceCraftAPIRepository>(response)
+    )
+  }
+
+  /** GET /me/repos with `page_size`/`page_token` pagination. */
+  public override async streamUserRepositories(
+    callback: (repos: ReadonlyArray<IAPIRepository>) => void
+    /* affiliation and options are ignored; `continue` is never called */
+  ) {
+    try {
+      let pageToken: string | undefined
+      do {
+        const qs = new URLSearchParams({ page_size: '100' })
+        if (pageToken !== undefined) {
+          qs.set('page_token', pageToken)
+        }
+        const response = await this.request(
+          this.endpoint,
+          'GET',
+          `me/repos?${qs.toString()}`
+        )
+        const page =
+          await parsedResponse<ISourceCraftListMyRepositoriesResponse>(response)
+        callback((page.repositories ?? []).map(toIAPIRepositoryFromSourceCraft))
+        pageToken =
+          page.next_page_token !== undefined && page.next_page_token.length > 0
+            ? page.next_page_token
+            : undefined
+      } while (pageToken !== undefined)
+    } catch (e) {
+      log.warn(`streamUserRepositories failed`, e)
+    }
+  }
+
+  public override async fetchRepositoryCloneInfo(
+    owner: string,
+    name: string,
+    protocol: GitProtocol | undefined
+  ): Promise<IAPIRepositoryCloneInfo | null> {
+    const response = await this.request(
+      this.endpoint,
+      'GET',
+      `repos/${owner}/${name}`
+    )
+    if (response.status === HttpStatusCode.NotFound) {
+      return null
+    }
+    const repo = await parsedResponse<ISourceCraftAPIRepository>(response)
+    return {
+      url:
+        protocol === 'ssh'
+          ? repo.clone_url?.ssh ?? ''
+          : repo.clone_url?.https ?? '',
+      defaultBranch: repo.default_branch ?? '',
+    }
+  }
+
+  // ---- Stage-1 stubs ----
+
+  /** Pull requests are not supported at stage 1. */
+  public override async fetchAllOpenPullRequests() {
+    return []
+  }
+
+  public override async fetchUpdatedPullRequests() {
+    return []
+  }
+
+  public override async fetchIssues() {
+    return []
+  }
+
+  public override async fetchCombinedRefStatus() {
+    return null
+  }
+
+  public override async fetchRefCheckRuns() {
+    return null
+  }
+
+  public override async fetchPRWorkflowRunsByBranchName() {
+    return null
+  }
+
+  public override async fetchWorkflowRunJobs() {
+    return null
+  }
+
+  public override async fetchProtectedBranches() {
+    return []
+  }
+
+  /** Orgs are not mapped at stage 1. */
+  public override async fetchOrgs() {
+    return []
+  }
+
+  public override async fetchMentionables() {
+    return null
+  }
+
+  /** No push protection; permissive like Forgejo. */
+  public override async fetchPushControl(): Promise<IAPIPushControl> {
+    return {
+      pattern: null,
+      required_signatures: false,
+      required_status_checks: [],
+      required_approving_review_count: 0,
+      required_linear_history: false,
+      allow_actor: true,
+      allow_deletions: true,
+      allow_force_pushes: true,
+    }
+  }
+
+  public override async createRepository(): Promise<IAPIFullRepository> {
+    throw new Error('SourceCraft: creating repositories is not supported')
+  }
+
+  public override async forkRepository(): Promise<IAPIFullRepository> {
+    throw new Error('SourceCraft: forking is not supported')
+  }
+
+  public override async getFetchPollInterval(): Promise<number | null> {
+    return null
+  }
+
+  public override async fetchUserCopilotInfo(): Promise<undefined> {
+    return undefined
+  }
+
+  public override async fetchFeatureFlags(): Promise<undefined> {
+    return undefined
+  }
+
+  /** 401 on SourceCraft means the token was revoked. */
+  protected override isThirdPartyTokenRejected(response: Response) {
+    return response.status === HttpStatusCode.Unauthorized
+  }
+}
+
 function instantiateAPI(
   apiType: AccountAPIType,
   endpoint: string,
@@ -4742,6 +5088,8 @@ function instantiateAPI(
       return new ForgejoAPI(endpoint, token, login, manageAccountToken)
     case 'gitea':
       return new GiteaAPI(endpoint, token, login, manageAccountToken)
+    case 'sourcecraft':
+      return new SourceCraftAPI(endpoint, token, login, manageAccountToken)
     case 'dotcom':
     case 'enterprise':
       return new API(

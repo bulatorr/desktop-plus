@@ -88,6 +88,8 @@ export class ChangeRepositoryAlias extends React.Component<
         return ` on ${getForgejoName(gitHubRepository.endpoint)}`
       case 'gitea':
         return ' on Gitea'
+      case 'sourcecraft':
+        return ' on SourceCraft'
       default:
         assertNever(
           gitHubRepository.type,

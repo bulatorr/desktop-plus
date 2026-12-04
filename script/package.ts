@@ -44,12 +44,6 @@ const distPath = getDistPath()
 const productName = getProductName()
 const outputDir = getDistRoot()
 
-const assertExistsSync = (path: string) => {
-  if (!existsSync(path)) {
-    throw new Error(`Expected ${path} to exist`)
-  }
-}
-
 if (process.platform === 'darwin') {
   packageOSX()
 } else if (process.platform === 'win32') {
@@ -138,18 +132,22 @@ function packageWindows() {
     const acsPath = join(process.env.RUNNER_TEMP, 'acs')
     const dlibPath = join(acsPath, 'bin', 'x64', 'Azure.CodeSigning.Dlib.dll')
 
-    assertExistsSync(dlibPath)
+    // Sign only when `setup-windows-signing` actually installed the Azure
+    // Code Signing client (i.e. `enabled=true`). Unsigned publishable builds
+    // (no AZURE_* secrets / signing not enabled) proceed without signing
+    // instead of failing on a missing `Azure.CodeSigning.Dlib.dll`.
+    if (existsSync(dlibPath)) {
+      const metadataPath = join(acsPath, 'metadata.json')
+      const acsMetadata = {
+        Endpoint: 'https://wus3.codesigning.azure.net/',
+        CodeSigningAccountName: 'GitHubInc',
+        CertificateProfileName: 'GitHubInc',
+        CorrelationId: `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`,
+      }
+      writeFileSync(metadataPath, JSON.stringify(acsMetadata))
 
-    const metadataPath = join(acsPath, 'metadata.json')
-    const acsMetadata = {
-      Endpoint: 'https://wus3.codesigning.azure.net/',
-      CodeSigningAccountName: 'GitHubInc',
-      CertificateProfileName: 'GitHubInc',
-      CorrelationId: `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`,
+      options.signWithParams = `/v /fd SHA256 /tr "http://timestamp.acs.microsoft.com" /td SHA256 /dlib "${dlibPath}" /dmdf "${metadataPath}"`
     }
-    writeFileSync(metadataPath, JSON.stringify(acsMetadata))
-
-    options.signWithParams = `/v /fd SHA256 /tr "http://timestamp.acs.microsoft.com" /td SHA256 /dlib "${dlibPath}" /dmdf "${metadataPath}"`
   }
 
   console.log('Packaging for Windows…')

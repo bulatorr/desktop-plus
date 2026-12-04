@@ -5,6 +5,7 @@ import {
   getDotComAPIEndpoint,
   GiteaCloudAPIEndpoint,
   GitLabCloudAPIEndpoint,
+  SourceCraftAPIEndpoint,
 } from './api'
 import { assertNonNullable } from './fatal-error'
 import { getRegisteredApiType } from './endpoint-api-type-registry'
@@ -103,6 +104,7 @@ export const isGHES = (ep: string) =>
   !isGitLabCloud(ep) &&
   !isCodebergCloud(ep) &&
   !isGiteaCloud(ep) &&
+  ep !== SourceCraftAPIEndpoint &&
   getRegisteredApiType(ep) === undefined
 
 export function getEndpointVersion(endpoint: string) {
