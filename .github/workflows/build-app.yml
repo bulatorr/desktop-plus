@@ -95,7 +95,7 @@ jobs:
             ${{ secrets.DESKTOP_OAUTH_CLIENT_SECRET_GITEA }}
 
       - name: Setup Windows signing
-        if: inputs.sign
+        if: runner.os == 'Windows'
         uses: ./.github/actions/setup-windows-signing
         with:
           enabled: ${{ inputs.sign }}
